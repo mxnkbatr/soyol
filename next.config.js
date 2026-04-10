@@ -1,5 +1,13 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Allow local development server access from mobile IP
+  allowedDevOrigins: [
+    '192.168.1.152', 
+    '192.168.1.152:3000', 
+    '192.168.1.152:3001', 
+    '192.168.1.211',
+    '0.0.0.0'
+  ],
   async headers() {
     return [
       {
@@ -14,6 +22,9 @@ const nextConfig = {
     ];
   },
   images: {
+    dangerouslyAllowSVG: true,
+    contentDispositionType: 'attachment',
+    contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
     remotePatterns: [
       {
         protocol: 'https',
@@ -37,6 +48,16 @@ const nextConfig = {
       {
         protocol: 'https',
         hostname: 'scontent.fuln4-3.fna.fbcdn.net',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'lh3.googleusercontent.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'randomimageurl.com',
         pathname: '/**',
       },
     ],

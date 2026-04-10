@@ -1,54 +1,63 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { getCollection } from '@/lib/mongodb';
+import { NextRequest, NextResponse } from "next/server";
+import { getCollection } from "@/lib/mongodb";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 export const revalidate = 60;
 
 export async function GET(request: NextRequest) {
-
   try {
     const searchParams = request.nextUrl.searchParams;
-    const category = searchParams.get('category');
-    const q = searchParams.get('q')?.trim();
-    const minPrice = searchParams.get('minPrice');
-    const maxPrice = searchParams.get('maxPrice');
-    const stockStatus = searchParams.get('stockStatus');
+    const category = searchParams.get("category");
+    const q = searchParams.get("q")?.trim();
+    const minPrice = searchParams.get("minPrice");
+    const maxPrice = searchParams.get("maxPrice");
+    const stockStatus = searchParams.get("stockStatus");
 
-    const products = await getCollection('products');
+    const products = await getCollection("products");
     const filter: Record<string, any> = {};
 
-    if (category && category !== 'all') {
+    if (category && category !== "all") {
       filter.category = category;
     }
 
     const conditions: object[] = [];
 
     if (stockStatus) {
-      if (stockStatus === 'in-stock') {
-        conditions.push({
-          $or: [
-            { stockStatus: 'in-stock' },
-            { stockStatus: { $exists: false } },
-            { stockStatus: null }
-          ]
-        });
-      } else {
-        filter.stockStatus = stockStatus;
-      }
+      filter.stockStatus = stockStatus;
     }
 
-    const featured = searchParams.get('featured');
-    if (featured === 'true') {
+    const featured = searchParams.get("featured");
+    if (featured === "true") {
       filter.featured = true;
+    }
+
+    const isSale = searchParams.get("isSale");
+    if (isSale === "true") {
+      conditions.push({
+        $or: [{ discountPercent: { $gt: 0 } }, { discount: { $gt: 0 } }],
+      });
+    }
+
+    const isNew = searchParams.get("isNew");
+    if (isNew === "true") {
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      conditions.push({
+        $or: [
+          { createdAt: { $gt: thirtyDaysAgo } },
+          { sections: "Шинэ" },
+          { sections: "New" },
+        ],
+      });
     }
 
     if (q) {
       conditions.push({
         $or: [
-          { name: { $regex: q, $options: 'i' } },
-          { description: { $regex: q, $options: 'i' } },
-          { brand: { $regex: q, $options: 'i' } },
-        ]
+          { name: { $regex: q, $options: "i" } },
+          { description: { $regex: q, $options: "i" } },
+          { brand: { $regex: q, $options: "i" } },
+        ],
       });
     }
 
@@ -64,19 +73,19 @@ export async function GET(request: NextRequest) {
 
     // Dynamic Attribute Filtering
     searchParams.forEach((value, key) => {
-      if (key.startsWith('attr_') && value) {
-        const attributeId = key.replace('attr_', '');
+      if (key.startsWith("attr_") && value) {
+        const attributeId = key.replace("attr_", "");
         filter[`attributes.${attributeId}`] = value;
       }
     });
 
-    const limit = Math.min(parseInt(searchParams.get('limit') || '20'), 50);
-    const cursor = searchParams.get('cursor');
+    const limit = Math.min(parseInt(searchParams.get("limit") || "20"), 200);
+    const cursor = searchParams.get("cursor");
 
     if (cursor) {
       // For cursor-based pagination with descending createdAt, we need a stable sort
       // If we use _id as cursor, we assume sorting by _id (which is roughly by time)
-      const { ObjectId } = await import('mongodb');
+      const { ObjectId } = await import("mongodb");
       filter._id = { $lt: new ObjectId(cursor) };
     }
 
@@ -98,21 +107,25 @@ export async function GET(request: NextRequest) {
       id: product._id.toString(),
     }));
 
+    // Cache Control Logic
+    const isAdmin = searchParams.get("admin") === "true";
+    const headers: Record<string, string> = {
+      "Cache-Control": isAdmin
+        ? "no-store, max-age=0"
+        : "public, s-maxage=60, stale-while-revalidate=120",
+    };
+
     return NextResponse.json(
       { products: mappedResults, nextCursor, hasMore },
-      {
-        headers: {
-          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
-        },
-      }
+      { headers },
     );
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));
-    console.error('[Products API] Error:', err.message);
+    console.error("[Products API] Error:", err.message);
 
     return NextResponse.json(
       { products: [], nextCursor: null, hasMore: false },
-      { status: 200 }
+      { status: 200 },
     );
   }
 }

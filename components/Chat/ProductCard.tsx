@@ -13,11 +13,20 @@ interface ProductCardProps {
         price: number;
         image?: string;
         rating?: number;
+        isCargo?: boolean;
     };
 }
 
 export default function ProductCard({ product }: ProductCardProps) {
     const addItem = useCartStore((s) => s.addItem);
+
+    const getValidImageSrc = (src?: string) => {
+        if (!src) return '/placeholder.png';
+        if (src.startsWith('http://') || src.startsWith('https://') || src.startsWith('data:') || src.startsWith('/')) {
+            return src;
+        }
+        return `/${src}`;
+    };
 
     const handleAddToCart = (e: React.MouseEvent) => {
         e.preventDefault();
@@ -26,7 +35,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             id: product.id,
             name: product.name,
             price: product.price,
-            image: product.image || '/placeholder.png',
+            image: getValidImageSrc(product.image),
             category: 'general',
             stockStatus: 'in-stock',
         });
@@ -42,7 +51,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             <Link href={`/product/${product.id}`} className="block">
                 <div className="relative aspect-square bg-slate-50">
                     <Image
-                        src={product.image || '/placeholder.png'}
+                        src={getValidImageSrc(product.image)}
                         alt={product.name}
                         fill
                         className="object-cover"
@@ -50,7 +59,7 @@ export default function ProductCard({ product }: ProductCardProps) {
                 </div>
                 <div className="p-3">
                     <h4 className="font-bold text-slate-900 text-sm line-clamp-2 mb-1 leading-tight">
-                        {product.name}
+                        {product.name} {product.isCargo && " + Карго"}
                     </h4>
                     <div className="flex items-center gap-1 mb-2">
                         {[...Array(5)].map((_, i) => (

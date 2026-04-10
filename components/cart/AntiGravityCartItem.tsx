@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { Trash2, Minus, Plus, Check } from 'lucide-react';
 import { useCartStore, type CartItem } from '@/store/cartStore';
 import { formatPrice } from '@/lib/utils';
+import Link from 'next/link';
 
 interface AntiGravityCartItemProps {
     item: CartItem;
@@ -31,15 +32,22 @@ export default function AntiGravityCartItem({ item }: AntiGravityCartItemProps) 
         }
     }, [item.id, item.stockStatus]);
 
+    // Animation controls
+    const [isRemoving, setIsRemoving] = useState(false);
+
     const handleRemove = async () => {
-        setRemoving(true);
-        await removeItem(item.id);
+        setIsRemoving(true);
+        setTimeout(async () => {
+            await removeItem(item.cartItemId);
+        }, 300); // Wait for the exit animation
     };
 
-    const handleQtyChange = async (newQty: number) => {
+    const handleUpdateQuantity = async (newQty: number) => {
         if (newQty < 1) return;
-        await updateQuantity(item.id, newQty);
+        await updateQuantity(item.cartItemId, newQty);
     };
+
+    const discount = item.originalPrice && item.originalPrice > item.price;
 
     const isPreOrder = item.stockStatus === 'pre-order';
 
@@ -54,120 +62,120 @@ export default function AntiGravityCartItem({ item }: AntiGravityCartItemProps) 
     return (
         <motion.div
             layout
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={removing ? { opacity: 0, x: -100, scale: 0.8 } : { opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, x: -50 }}
-            className={`relative mb-3 overflow-hidden rounded-[24px] border transition-all duration-500 ${item.selected
-                ? 'bg-white border-orange-200 shadow-[0_12px_30px_rgba(255,80,0,0.06)]'
-                : 'bg-white border-gray-100 shadow-sm'
-                }`}
+            initial={{ opacity: 0, y: 12 }}
+            animate={isRemoving ? { opacity: 0, x: -60, scale: 0.95 } : { opacity: 1, y: 0 }}
+            exit={{ opacity: 0, x: -40, scale: 0.97 }}
+            className="relative overflow-hidden rounded-[20px] bg-white mb-3"
+            style={{ boxShadow: item.selected ? '0 4px 16px rgba(255,80,0,0.08)' : '0 2px 10px rgba(0,0,0,0.03)' }}
         >
-            {/* Баруун талд улаан trash icon (mobile only) */}
-            <motion.div
-                style={{ background }}
-                className="absolute inset-0 z-0 md:hidden pointer-events-none"
-            />
-            <motion.div
-                style={{ opacity: trashOpacity }}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-red-500 z-0 md:hidden"
-            >
-                <Trash2 className="w-6 h-6" />
-            </motion.div>
-
             <motion.div
                 drag="x"
                 dragConstraints={{ left: -80, right: 0 }}
-                dragElastic={0.1}
+                dragElastic={0.08}
                 style={{ x: dragX }}
                 onDragEnd={(_, info) => {
-                    if (info.offset.x < -60) {
-                        handleRemove();
-                    } else {
-                        dragX.set(0); // буцах
-                    }
+                    if (info.offset.x < -60) handleRemove();
+                    else dragX.set(0);
                 }}
-                className="relative z-10 flex items-center p-4 gap-4 bg-transparent border-transparent"
+                className="relative z-10 flex items-center gap-3 p-3.5"
             >
-                {/* Selection Checkbox */}
+                {/* Checkbox (Circular for iOS) */}
                 <button
-                    onClick={() => toggleItemSelection(item.id)}
-                    className={`shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all duration-300 ${item.selected
-                        ? 'bg-[#FF5000] border-[#FF5000] shadow-sm'
-                        : 'border-gray-200 bg-white'
-                        }`}
+                    onClick={() => toggleItemSelection(item.cartItemId)}
+                    className="p-2 -ml-2 shrink-0 flex-none outline-none cursor-pointer"
+                    style={{ WebkitTapHighlightColor: 'transparent' }}
                 >
-                    {item.selected && <Check className="w-3.5 h-3.5 text-white" strokeWidth={4} />}
+                    <motion.div
+                        whileTap={{ scale: 0.88 }}
+                        style={{ width: 22, height: 22, minWidth: 22, minHeight: 22 }}
+                        className={`rounded-full flex items-center justify-center transition-all ${item.selected
+                            ? 'bg-[#FF5000] shadow-[0_2px_8px_rgba(255,80,0,0.3)]'
+                            : 'bg-white border-2 border-[#E5E5EA]'
+                            }`}
+                    >
+                        {item.selected && <Check className="w-3.5 h-3.5 text-white" strokeWidth={3.5} />}
+                    </motion.div>
                 </button>
 
-                {/* Product Image */}
-                <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-gray-50 shrink-0 border border-gray-50 px-1">
+                {/* Image */}
+                <div className="w-[72px] h-[72px] rounded-[16px] overflow-hidden bg-[#F7F7F5] shrink-0 flex items-center justify-center">
                     <Image
                         src={imgError ? '/soyol-logo.png' : (item.image || '/soyol-logo.png')}
                         onError={() => setImgError(true)}
                         alt={item.name}
-                        fill
+                        width={72}
+                        height={72}
                         className="object-contain p-1.5"
                     />
                 </div>
 
-                {/* Product Info - Linear Layout */}
-                <div className="flex-1 min-w-0 flex flex-col justify-between self-stretch py-0.5">
-                    <div className="flex justify-between items-start gap-2">
-                        <div className="min-w-0 flex-1">
-                            <h3 className="text-sm font-medium text-gray-900 truncate leading-tight mb-1">{item.name}</h3>
-                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-gray-50 text-gray-400 border border-gray-100/50 uppercase tracking-tighter">
-                                {item.category}
+                {/* Info */}
+                <div className="flex-1 min-w-0">
+                    <Link href={`/product/${item.id}`}>
+                        <h3 className="text-[13px] font-semibold text-black leading-tight truncate mb-1">
+                            {item.name}
+                        </h3>
+                    </Link>
+                    <p className="text-[10px] text-black/30 font-medium uppercase tracking-wider mb-2">
+                        {item.category}
+                        {item.selectedOptions && Object.keys(item.selectedOptions).length > 0 && (
+                            <span className="ml-1 text-black/40 normal-case tracking-normal">
+                                · {Object.values(item.selectedOptions).join(' / ')}
                             </span>
-                        </div>
-                        <div className="text-right shrink-0">
-                            <p className="text-[16px] font-bold text-gray-900 tracking-tight leading-none">
-                                {formatPrice(item.price)}
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center justify-between mt-auto">
-                        <div className="flex items-center gap-2">
-                            {isPreOrder ? (
-                                <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100/50 uppercase">Захиалга</span>
-                            ) : (
-                                <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100/50 uppercase">Бэлэн</span>
-                            )}
-                        </div>
-
-                        {/* Quantity Controls - Premium 12px Rounded */}
-                        <div className="flex items-center bg-[#F4F4F5] rounded-[12px] p-0.5 border border-gray-100 shadow-sm">
+                        )}
+                    </p>
+                    <div className="flex items-center justify-between">
+                        {isPreOrder ? (
+                            <span className="text-[9px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md uppercase tracking-wide">
+                                Захиалга
+                            </span>
+                        ) : (
+                            <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md uppercase tracking-wide">
+                                Бэлэн
+                            </span>
+                        )}
+                        {/* Qty controls */}
+                        <div
+                            className="flex items-center bg-[#F2F2F7] rounded-full overflow-hidden flex-shrink-0"
+                            style={{ height: 28, width: 'fit-content' }}
+                        >
                             <button
-                                onClick={() => handleQtyChange(item.quantity - 1)}
-                                className={`w-8 h-8 flex items-center justify-center rounded-[10px] transition-all ${item.quantity <= 1 ? 'text-gray-300' : 'text-gray-600 active:bg-white active:shadow-sm'}`}
+                                onClick={() => handleUpdateQuantity(item.quantity - 1)}
                                 disabled={item.quantity <= 1}
+                                style={{ width: 28, height: 28, minWidth: 28, flexShrink: 0 }}
+                                className={`flex items-center justify-center transition-colors ${item.quantity <= 1 ? 'text-black/20' : 'text-black/60 active:bg-black/[0.06]'
+                                    }`}
                             >
-                                <Minus className="w-3.5 h-3.5" strokeWidth={3} />
+                                <Minus className="w-3 h-3" strokeWidth={3} />
                             </button>
-                            <span className="w-8 text-center text-sm font-medium text-gray-900">{item.quantity}</span>
+                            <span style={{ width: 24, flexShrink: 0 }} className="text-center text-[12px] font-semibold text-black select-none">
+                                {item.quantity}
+                            </span>
                             <button
-                                onClick={() => handleQtyChange(item.quantity + 1)}
-                                className="w-8 h-8 flex items-center justify-center rounded-[10px] text-gray-600 active:bg-white active:shadow-sm transition-all"
+                                onClick={() => handleUpdateQuantity(item.quantity + 1)}
+                                style={{ width: 28, height: 28, minWidth: 28, flexShrink: 0 }}
+                                className="flex items-center justify-center text-black/60 active:bg-black/[0.06] transition-colors"
                             >
-                                <Plus className="w-3.5 h-3.5" strokeWidth={3} />
+                                <Plus className="w-3 h-3" strokeWidth={3} />
                             </button>
                         </div>
                     </div>
                 </div>
 
-                {/* Remove Button - Desktop only since it is handled by swipe on mobile */}
-                <button
-                    onClick={handleRemove}
-                    className="absolute top-4 right-4 text-slate-300 hover:text-red-500 transition-colors p-1 hidden md:block"
-                >
-                    <Trash2 className="w-4 h-4" />
-                </button>
+                {/* Price + delete */}
+                <div className="flex flex-col items-end justify-between self-stretch shrink-0 ml-1 py-0.5">
+                    <p className="text-[15px] font-bold text-[#111] tracking-tight leading-none px-1">
+                        {formatPrice(item.price * item.quantity)}
+                    </p>
+                    <button
+                        onClick={handleRemove}
+                        className="text-slate-300 hover:bg-red-50 hover:text-red-500 rounded-full transition-colors p-1.5"
+                    >
+                        <Trash2 className="w-4 h-4" />
+                    </button>
+                </div>
             </motion.div>
-
-            {/* Decorative Glow */}
-            {item.selected && (
-                <div className="absolute top-0 right-0 w-32 h-32 bg-orange-500/5 blur-[40px] rounded-full -mr-16 -mt-16 pointer-events-none" />
-            )}
         </motion.div>
     );
 }
+

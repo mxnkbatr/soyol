@@ -16,10 +16,10 @@ export async function generateMetadata({
     const product = await products.findOne({ _id: new ObjectId(id) });
     if (!product) return {};
     return {
-      title: product.name,
+      title: product.isCargo ? `${product.name} + Карго` : product.name,
       description: product.description || product.name,
       openGraph: {
-        title: product.name,
+        title: product.isCargo ? `${product.name} + Карго` : product.name,
         description: product.description || product.name,
         images: product.images?.[0]
           ? [{ url: product.images[0] }]
@@ -64,8 +64,8 @@ export default async function ProductDetailPage({
       rating: p.rating || 0,
       category: p.category,
       featured: p.featured,
-      wholesale: p.wholesale,
       stockStatus: p.stockStatus,
+      isCargo: p.isCargo || false,
       inventory: p.inventory
     }));
 
@@ -83,19 +83,26 @@ export default async function ProductDetailPage({
       inventory: product.inventory ?? 0,
       brand: product.brand || undefined,
       model: product.model || undefined,
-      delivery: product.delivery || undefined,
       paymentMethods: product.paymentMethods || undefined,
       sections: product.sections || [],
       attributes: product.attributes || {},
+      options: product.options || [],
+      variants: product.variants || [],
+      shippingOrigin: product.shippingOrigin || undefined,
+      shippingDestination: product.shippingDestination || undefined,
+      dispatchTime: product.dispatchTime || undefined,
+      sizeGuideUrl: product.sizeGuideUrl || undefined,
       wholesale: product.wholesale || false,
       featured: product.featured || false,
+      isCargo: product.isCargo || false,
+      deliveryFee: product.deliveryFee ?? 0,
       createdAt: product.createdAt ? new Date(product.createdAt).toISOString() : new Date().toISOString(),
       updatedAt: product.updatedAt ? new Date(product.updatedAt).toISOString() : new Date().toISOString(),
       rating: product.rating || 0,
       relatedProducts: mappedRelatedProducts,
     };
 
-    return <ProductDetailClient product={productData} />;
+    return <ProductDetailClient product={productData} initialReviews={[]} />;
   } catch {
     notFound();
   }

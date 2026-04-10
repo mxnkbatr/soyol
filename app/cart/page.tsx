@@ -10,6 +10,7 @@ import { formatPrice } from '@/lib/utils';
 import { useTranslation } from '@/hooks/useTranslation';
 import AntiGravityCartItem from '@/components/cart/AntiGravityCartItem';
 import TaobaoStickyFooter from '@/components/cart/TaobaoStickyFooter';
+import UniversalProductCard from '@/components/UniversalProductCard';
 
 export default function CartPage() {
     const { items, getTotalItems } = useCartStore();
@@ -22,56 +23,54 @@ export default function CartPage() {
 
     if (items.length === 0) {
         return (
-            <div className="min-h-screen bg-[#FAFAFA] pt-24 pb-16 flex flex-col items-center justify-center px-8 relative overflow-hidden">
+            <div className="min-h-screen bg-[#F2F2F7] pt-16 pb-28 flex flex-col items-center relative overflow-hidden">
+                <div className="absolute top-[15%] left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-orange-400/8 blur-[90px] pointer-events-none" />
+                
                 <motion.div
                     initial={{ opacity: 0, y: 30 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ type: 'spring', damping: 22, stiffness: 100 }}
-                    className="text-center w-full max-w-[320px] flex flex-col items-center"
+                    transition={{ type: 'spring', damping: 25, stiffness: 120 }}
+                    className="text-center w-full max-w-[400px] flex flex-col items-center px-6 relative z-10"
                 >
-                    {/* Illustration Area */}
+                    {/* Icon */}
                     <motion.div
-                        animate={{ y: [0, -12, 0] }}
-                        transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
-                        className="relative w-48 h-48 mb-12 flex items-center justify-center p-4"
+                        animate={{ y: [0, -7, 0] }}
+                        transition={{ duration: 3.5, repeat: Infinity, ease: 'easeInOut' }}
+                        className="relative mb-8 mt-6"
                     >
-                        <div className="absolute inset-0 bg-orange-500/5 blur-[60px] rounded-full scale-150" />
-                        <Image
-                            src="/images/empty-cart-3d.png"
-                            alt="Empty Cart"
-                            width={240}
-                            height={240}
-                            className="object-contain relative z-10 drop-shadow-[0_20px_40px_rgba(0,0,0,0.1)]"
+                        <div className="w-28 h-28 rounded-[32px] bg-white shadow-[0_12px_40px_rgba(255,100,0,0.12)] flex items-center justify-center">
+                            <ShoppingBag className="w-12 h-12 text-[#FF5000]" strokeWidth={1.5} />
+                        </div>
+                        <motion.span
+                            animate={{ scale: [1, 1.3, 1], opacity: [0.6, 1, 0.6] }}
+                            transition={{ duration: 2, repeat: Infinity, delay: 0.8 }}
+                            className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-[#FF5000] block shadow-md shadow-orange-300/50"
                         />
                     </motion.div>
 
-                    {/* Text Content */}
-                    <div className="flex flex-col gap-3 mb-10 w-full text-center px-6">
-                        <h2 className="text-[26px] md:text-3xl font-black text-gray-950 tracking-tight leading-tight">
-                            Таны сагс хоосон байна
-                        </h2>
-                        <p className="text-[15px] text-[#717171] font-medium leading-relaxed max-w-[280px] mx-auto">
-                            Сонирхсон бараагаа сагсандаа нэмж эхлээрэй
-                        </p>
-                    </div>
+                    {/* Text */}
+                    <h2 className="text-[22px] font-bold text-gray-900 tracking-tight mb-2 text-center">
+                        Таны сагс хоосон байна
+                    </h2>
+                    <p className="text-[14px] text-gray-400 leading-relaxed text-center max-w-[220px] mb-9">
+                        Сонирхсон бараагаа сагсандаа нэмж эхлээрэй
+                    </p>
 
-                    <Link href="/" className="w-full mb-20 block">
+                    <Link href="/" className="w-full mb-10 block">
                         <motion.button
-                            whileHover={{ scale: 1.02, y: -2 }}
-                            whileTap={{ scale: 0.98 }}
-                            className="w-full h-[60px] bg-gradient-to-br from-[#FF5000] to-[#E64500] text-white rounded-[18px] font-black text-[16px] uppercase tracking-[0.1em] shadow-xl shadow-orange-500/25 flex items-center justify-center gap-3 active:shadow-none transition-all"
+                            whileTap={{ scale: 0.97 }}
+                            className="w-full py-4 bg-[#FF5000] text-white rounded-2xl font-bold text-[16px] shadow-[0_6px_20px_rgba(255,80,0,0.25)] flex items-center justify-center gap-2"
                         >
                             {t('cart', 'continueShopping')}
-                            <ArrowRight className="w-5 h-5" strokeWidth={3} />
+                            <ArrowRight className="w-5 h-5" strokeWidth={2} />
                         </motion.button>
                     </Link>
 
-                    {/* Recommended Products Section */}
-                    <div className="w-[100vw] px-4 overflow-x-hidden md:w-full md:px-0 text-left mt-10">
-                        <div className="flex items-center gap-4 mb-8 w-full">
-                            <div className="h-[1px] flex-1 bg-gray-100" />
-                            <span className="text-[11px] font-black text-gray-400 uppercase tracking-[0.3em]">Танд санал болгох</span>
-                            <div className="h-[1px] flex-1 bg-gray-100" />
+                    {/* Suggested Products */}
+                    <div className="w-[100vw] px-4 overflow-x-hidden md:w-full md:px-0 text-left">
+                        <div className="flex items-center gap-2 mb-4">
+                            <div className="w-1 h-5 bg-[#FF5000] rounded-full" />
+                            <span className="text-[16px] font-bold text-gray-900">Танд санал болгох</span>
                         </div>
 
                         <motion.div
@@ -87,7 +86,7 @@ export default function CartPage() {
                                     }
                                 }
                             }}
-                            className="grid grid-cols-2 gap-4 pb-20"
+                            className="flex sm:grid sm:grid-cols-2 gap-4 pb-20 overflow-x-auto sm:overflow-visible snap-x snap-mandatory scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0"
                         >
                             {suggested.length > 0
                                 ? suggested.slice(0, 4).map((p: any, idx: number) => (
@@ -98,27 +97,13 @@ export default function CartPage() {
                                             show: { opacity: 1, y: 0 }
                                         }}
                                         transition={{ duration: 0.5 }}
+                                        className="w-[160px] sm:w-auto shrink-0 snap-start"
                                     >
-                                        <Link href={`/product/${p.id}`} className="block h-full">
-                                            <motion.div
-                                                whileHover={{ y: -4, scale: 1.02 }}
-                                                className="bg-white rounded-[28px] p-4 border border-slate-100 shadow-sm flex flex-col gap-3 h-full cursor-pointer hover:shadow-xl hover:shadow-black/5 transition-all"
-                                            >
-                                                <div className="w-full aspect-square bg-slate-50 rounded-2xl relative overflow-hidden">
-                                                    <Image src={p.image || '/soyol-logo.png'} alt={p.name} fill className="object-contain p-3" />
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <p className="text-[13px] font-bold text-slate-800 line-clamp-1">{p.name}</p>
-                                                    <p className="text-sm font-black text-[#FF5000]">
-                                                        {p.price.toLocaleString()}₮
-                                                    </p>
-                                                </div>
-                                            </motion.div>
-                                        </Link>
+                                        <UniversalProductCard product={p} index={idx} disableInitialAnimation />
                                     </motion.div>
                                 ))
                                 : [1, 2, 3, 4].map((i) => (
-                                    <div key={i} className="aspect-square bg-white rounded-[28px] p-4 border border-gray-100 shadow-sm animate-pulse flex flex-col gap-3">
+                                    <div key={i} className="w-[160px] sm:w-auto shrink-0 snap-start aspect-square bg-white rounded-[28px] p-4 border border-gray-100 shadow-sm animate-pulse flex flex-col gap-3">
                                         <div className="flex-1 bg-gray-50 rounded-2xl" />
                                         <div className="h-4 w-3/4 bg-gray-100 rounded-full" />
                                         <div className="h-5 w-1/2 bg-gray-200 rounded-full" />
@@ -136,7 +121,7 @@ export default function CartPage() {
     const preOrderItems = items.filter(i => i.stockStatus === 'pre-order');
 
     return (
-        <div className="min-h-screen bg-[#FDFEFE] pt-16 pb-[calc(env(safe-area-inset-bottom)+150px)] lg:pb-32">
+        <div className="min-h-screen bg-[#F5F5F3] pt-16 pb-[calc(env(safe-area-inset-bottom)+260px)] lg:pb-[260px]">
             <div className="max-w-2xl mx-auto px-4">
                 {/* Header with Glassmorphism */}
                 <motion.div
@@ -154,10 +139,10 @@ export default function CartPage() {
                             </motion.div>
                         </Link>
                         <div className="flex flex-col">
-                            <h1 className="text-xl font-bold text-gray-900 tracking-tight">{t('cart', 'title')}</h1>
-                            <div className="flex items-center gap-1.5 mt-0.5">
-                                <div className="w-1 h-1 rounded-full bg-orange-500" />
-                                <span className="text-xs font-medium text-gray-500 leading-none">
+                            <h1 className="text-[26px] font-extrabold text-[#111] tracking-tight mb-0.5">{t('cart', 'title')}</h1>
+                            <div className="flex items-center gap-1.5">
+                                <div className="w-1.5 h-1.5 rounded-full bg-[#FF5000]" />
+                                <span className="text-[13px] font-medium text-gray-500 leading-none">
                                     {getTotalItems()} бараа
                                 </span>
                             </div>
@@ -170,12 +155,12 @@ export default function CartPage() {
                     {/* Ready to Ship Section */}
                     {readyItems.length > 0 && (
                         <section>
-                            <div className="flex items-center gap-2 mb-4 px-2">
-                                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse" />
-                                <h2 className="text-[13px] font-bold text-slate-900">Бэлэн байгаа бараанууд</h2>
-                                <span className="text-[10px] bg-emerald-50 text-emerald-600 px-3 py-1 rounded-full font-bold border border-emerald-100/50 ml-auto flex items-center gap-1">
-                                    <Check className="w-3 h-3" strokeWidth={3} /> Маргааш хүргэгдэнэ
-                                </span>
+                            <div className="flex items-center gap-2 mb-3.5 px-1">
+                                <div className="w-2 h-2 rounded-full bg-[#34C759]" style={{ boxShadow: '0 0 8px rgba(52,199,89,0.4)' }} />
+                                <span className="text-[14px] font-bold text-[#111]">Бэлэн бараанууд</span>
+                                <div className="ml-auto text-[11px] font-bold text-[#34C759] bg-[#34C759]/10 px-2.5 py-1 rounded-full flex items-center gap-1">
+                                    <Check className="w-3 h-3" strokeWidth={3} /> Маргааш хүргэнэ
+                                </div>
                             </div>
                             <div className="space-y-3">
                                 <AnimatePresence mode="popLayout">
@@ -190,12 +175,12 @@ export default function CartPage() {
                     {/* Pre-order Section */}
                     {preOrderItems.length > 0 && (
                         <section>
-                            <div className="flex items-center gap-2 mb-4 px-2">
-                                <div className="w-1.5 h-1.5 rounded-full bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.8)] animate-pulse" />
-                                <h2 className="text-[13px] font-bold text-slate-900">Захиалгын бараанууд</h2>
-                                <span className="text-[10px] bg-blue-50 text-blue-500 px-3 py-1 rounded-full font-bold border border-blue-100/50 ml-auto flex items-center gap-1">
-                                    <Clock className="w-3 h-3" strokeWidth={3} /> 14 хоногт ирнэ
-                                </span>
+                            <div className="flex items-center gap-2 mb-3.5 px-1">
+                                <div className="w-2 h-2 rounded-full bg-[#FF9500]" style={{ boxShadow: '0 0 8px rgba(255,149,0,0.4)' }} />
+                                <span className="text-[14px] font-bold text-[#111]">Захиалгын бараанууд</span>
+                                <div className="ml-auto text-[11px] font-bold text-[#FF9500] bg-[#FF9500]/10 px-2.5 py-1 rounded-full flex items-center gap-1">
+                                    <Clock className="w-3 h-3" strokeWidth={2.5} /> 14 хоногт ирнэ
+                                </div>
                             </div>
                             <div className="space-y-3">
                                 <AnimatePresence mode="popLayout">
@@ -209,28 +194,15 @@ export default function CartPage() {
                 </div>
 
                 {/* Recommendation Guide */}
-                <div className="mt-16">
-                    <div className="flex items-center justify-between mb-6 px-2">
-                        <h3 className="text-sm font-black text-slate-500 uppercase tracking-widest">Танд таалагдаж магадгүй</h3>
-                        <ChevronRight className="w-4 h-4 text-slate-300" />
+                <div className="mt-10">
+                    <div className="flex items-center justify-between mb-5 px-1.5">
+                        <h3 className="text-[13px] font-bold text-gray-400 uppercase tracking-widest">Танд санал болгох бараа</h3>
+                        <ChevronRight className="w-4 h-4 text-gray-300" />
                     </div>
-                    <div className="grid grid-cols-2 gap-3 pb-10">
+                    <div className="grid grid-cols-2 gap-3 pb-8">
                         {suggested.length > 0
-                            ? suggested.slice(0, 4).map((p: any) => (
-                                <Link key={p.id} href={`/product/${p.id}`}>
-                                    <motion.div
-                                        whileHover={{ y: -4, scale: 1.02 }}
-                                        className="aspect-[3/4] bg-white rounded-[32px] border border-slate-100/50 shadow-sm flex flex-col p-4 gap-3 cursor-pointer h-full"
-                                    >
-                                        <div className="flex-1 relative rounded-2xl overflow-hidden bg-slate-50">
-                                            <Image src={p.image || '/soyol-logo.png'} alt={p.name} fill className="object-contain p-2" />
-                                        </div>
-                                        <p className="text-xs font-bold text-slate-800 truncate">{p.name}</p>
-                                        <p className="text-sm font-black text-[#FF5000]">
-                                            {p.price.toLocaleString()}₮
-                                        </p>
-                                    </motion.div>
-                                </Link>
+                            ? suggested.slice(0, 4).map((p: any, index: number) => (
+                                <UniversalProductCard key={p.id} product={p} index={index} />
                             ))
                             : [1, 2, 3, 4].map((i) => (
                                 <div

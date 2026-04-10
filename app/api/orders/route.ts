@@ -73,6 +73,8 @@ export async function POST(req: NextRequest) {
 
     if (body.items && body.items.length > 0) {
       const { ObjectId } = await import('mongodb');
+      const insufficientItems: { name: string; available: number; requested: number }[] = [];
+
       for (const item of body.items) {
         const productId = item.productId || item.id;
         if (!productId) continue;
@@ -80,17 +82,76 @@ export async function POST(req: NextRequest) {
           const product = await productsCollection.findOne({ _id: new ObjectId(productId) });
           if (product) {
             serverTotal += product.price * (item.quantity || 1);
+
+            // Check inventory (skip for pre-order items)
+            if (product.stockStatus !== 'pre-order') {
+              const availableInventory = product.inventory ?? 0;
+              const requestedQty = item.quantity || 1;
+
+              // If product has variants, check variant inventory
+              if (item.variantId && product.variants?.length) {
+                const variant = product.variants.find((v: any) => v.id === item.variantId);
+                const variantInventory = variant?.inventory ?? 0;
+                if (requestedQty > variantInventory) {
+                  const optionLabel = variant ? Object.values(variant.options).join(' / ') : '';
+                  insufficientItems.push({
+                    name: `${product.name}${optionLabel ? ` (${optionLabel})` : ''}`,
+                    available: variantInventory,
+                    requested: requestedQty,
+                  });
+                }
+              } else if (requestedQty > availableInventory) {
+                insufficientItems.push({
+                  name: product.name,
+                  available: availableInventory,
+                  requested: requestedQty,
+                });
+              }
+            }
           }
         } catch { continue; }
+      }
+
+      // If any items have insufficient inventory, reject the order
+      if (insufficientItems.length > 0) {
+        const messages = insufficientItems.map(i =>
+          `"${i.name}" - ${i.available === 0 ? 'Дууссан байна' : `Зөвхөн ${i.available}ш үлдсэн (${i.requested}ш хүссэн)`}`
+        );
+        return NextResponse.json(
+          { error: `Үлдэгдэл хүрэлцэхгүй байна:\n${messages.join('\n')}` },
+          { status: 400 }
+        );
       }
     }
 
     const totalToSave = serverTotal > 0 ? serverTotal : (body.total || 0);
 
+    // Enrich items with product details (name, image, price) before saving
+    const enrichedItems = await Promise.all(
+      (body.items || []).map(async (item: any) => {
+        const productId = item.productId || item.id;
+        if (!productId) return item;
+        // Only look up if any field is missing
+        if (item.name && item.image && item.price) return item;
+        try {
+          const product = await productsCollection.findOne({ _id: new ObjectId(productId) });
+          if (product) {
+            return {
+              ...item,
+              name: item.name || product.name,
+              image: item.image || product.images?.[0] || product.image || '',
+              price: item.price || product.price || 0,
+            };
+          }
+        } catch { /* invalid objectId, skip */ }
+        return item;
+      })
+    );
+
     const result = await orders.insertOne({
       userId,
       phone, // Store phone at top level for easy querying
-      items: body.items || [],
+      items: enrichedItems,
       total: totalToSave,
       status: body.status || 'pending',
       deliveryMethod: body.deliveryMethod || 'delivery',
@@ -103,62 +164,21 @@ export async function POST(req: NextRequest) {
       updatedAt: new Date(),
     });
 
+    const currentOrderId = result.insertedId.toString();
+
     // Admin Notification (Non-blocking)
-    try {
-      const usersCollection = await getCollection('users');
-      const notificationsCollection = await getCollection('notifications');
-
-      const admins = await usersCollection.find({ role: 'admin' }).toArray();
-
-      if (admins.length > 0) {
-        const notifications = admins.map(admin => ({
-          userId: admin._id.toString(),
-          title: '🛒 Шинэ захиалга ирлээ!',
-          message: `${body.shipping?.fullName || 'Хэрэглэгч'} - ${totalToSave}₮`,
-          type: 'order',
-          isRead: false,
-          link: '/admin/orders',
-          createdAt: new Date()
-        }));
-
-        await notificationsCollection.insertMany(notifications);
-      }
-    } catch (notifError) {
-      console.error('Failed to send admin notifications:', notifError);
-      // Continue execution - notification failure shouldn't block order creation
-    }
-
-    // Decrement inventory for each purchased item
-    // Note: We don't perform a pre-check of inventory here (even for guests)
-    // because the checkout/route.ts endpoint handles strict inventory validation
-    // using a transaction before this order creation endpoint is hit.
-    for (const item of (body.items || [])) {
-      const productId = item.productId || item.id;
-      if (!productId) continue;
-
-      let objectId: ObjectId;
+    if (body.paymentMethod !== 'qpay') {
       try {
-        objectId = new ObjectId(productId);
-      } catch {
-        continue; // Skip invalid IDs
-      }
-
-      // Decrement the inventory
-      await products.updateOne(
-        { _id: objectId },
-        { $inc: { inventory: -(item.quantity || 1) } }
-      );
-
-      // Check if inventory hit 0 or below — if so, mark as out-of-stock
-      const updatedProduct = await products.findOne({ _id: objectId });
-      if (updatedProduct && (updatedProduct.inventory ?? 0) <= 0) {
-        await products.updateOne(
-          { _id: objectId },
-          { $set: { stockStatus: 'out-of-stock', inventory: 0 } }
-        );
-        console.log(`[Orders API] Product ${productId} marked out-of-stock — inventory reached 0`);
+        const { notifyAdminNewOrder } = await import('@/lib/adminNotifications');
+        await notifyAdminNewOrder(currentOrderId, body.shipping?.fullName || 'Хэрэглэгч', totalToSave);
+      } catch (notifError) {
+        console.error('Failed to send admin notifications:', notifError);
       }
     }
+
+    // Inventory is NO LONGER decremented here on order creation.
+    // It will be lazily deducted when the order status changes to 'confirmed'
+    // via QPay or Administrator action to prevent stock hoarding.
 
     // Silent Registration: Save address if requested
     if (userId !== 'guest' && body.saveAddress && body.shipping) {
@@ -171,11 +191,15 @@ export async function POST(req: NextRequest) {
           id: new ObjectId().toString(),
           city: body.shipping.city || '',
           district: body.shipping.district || '',
-          label: body.shipping.label || 'Home', // Default label if not provided
-          khoroo: '1', // Default, as form doesn't have it explicitly yet
-          street: body.shipping.address || '',
+          label: body.shipping.label || 'Гэр', 
+          khoroo: body.shipping.khoroo || '',
+          street: body.shipping.street || '',
+          apartment: body.shipping.apartment || '',
+          entrance: body.shipping.entrance || '',
+          floor: body.shipping.floor || '',
+          door: body.shipping.door || '',
           note: body.shipping.notes || '',
-          isDefault: true, // User requested "Save as primary"
+          isDefault: true,
         };
 
         // Unset previous default if exists
@@ -199,7 +223,6 @@ export async function POST(req: NextRequest) {
     }
 
     // Send Email Confirmation (Non-blocking)
-    const currentOrderId = result.insertedId.toString();
     (async () => {
       try {
         let recipientEmail = body.shipping?.email || body.email;

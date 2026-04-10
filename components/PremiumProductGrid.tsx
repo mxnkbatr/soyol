@@ -1,31 +1,16 @@
-'use client';
+"use client";
 
-import { memo } from 'react';
-import { motion, Variants } from 'framer-motion';
-import PremiumProductCard from './PremiumProductCard';
-
-interface Product {
-  id: string;
-  name: string;
-  description?: string | null;
-  price: number;
-  originalPrice?: number;
-  discountPercent?: number;
-  sections?: string[];
-  image?: string | null;
-  category: string;
-  stockStatus?: string;
-  createdAt?: string | Date;
-  updatedAt?: string | Date;
-  discount?: number;
-  inventory?: number;
-  rating?: number;
-  featured?: boolean;
-}
+import { memo } from "react";
+import { motion, Variants } from "framer-motion";
+import UniversalProductCard from "./UniversalProductCard";
+import { type Product } from "@/models/Product";
+import { useAuth } from "@/context/AuthContext";
 
 interface PremiumProductGridProps {
   products: Product[];
   featuredProducts?: Product[];
+  disableFeaturedSeparation?: boolean;
+  statusBadgeMode?: "default" | "ready" | "preorder" | "new" | "sale";
 }
 
 const containerVariants: Variants = {
@@ -39,10 +24,23 @@ const containerVariants: Variants = {
   },
 };
 
-function PremiumProductGrid({ products, featuredProducts }: PremiumProductGridProps) {
+function PremiumProductGrid({
+  products,
+  featuredProducts,
+  disableFeaturedSeparation = false,
+  statusBadgeMode = "default",
+}: PremiumProductGridProps) {
+  const { isAdmin } = useAuth();
   // Separate featured and regular products
-  const featured = featuredProducts || products.filter(p => p.featured);
-  const regular = products.filter(p => !p.featured);
+  let featured: Product[] = [];
+  let regular: Product[] = [];
+
+  if (disableFeaturedSeparation) {
+    regular = products;
+  } else {
+    featured = featuredProducts || products.filter((p) => p.featured);
+    regular = products.filter((p) => !p.featured);
+  }
 
   return (
     <>
@@ -55,11 +53,38 @@ function PremiumProductGrid({ products, featuredProducts }: PremiumProductGridPr
           viewport={{ once: true, margin: "-50px" }}
           className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-8 p-2 sm:p-4 mb-8"
         >
-          {featured.map((product) => (
-            <PremiumProductCard
-              key={product.id}
-              product={product}
-              isFeatured={true}
+          {featured.map((product, index) => (
+            <UniversalProductCard
+              key={`feat-${product.id || 'empty'}-${index}`}
+              isAdmin={isAdmin}
+              statusBadgeMode={statusBadgeMode}
+              product={
+                statusBadgeMode === "default"
+                  ? product
+                  : ({
+                    ...product,
+                    stockStatus:
+                      statusBadgeMode === "ready"
+                        ? "in-stock"
+                        : statusBadgeMode === "preorder"
+                          ? "pre-order"
+                          : product.stockStatus,
+                    sections:
+                      statusBadgeMode === "new"
+                        ? Array.from(
+                          new Set([...(product.sections || []), "Шинэ"]),
+                        )
+                        : statusBadgeMode === "sale"
+                          ? Array.from(
+                            new Set([
+                              ...(product.sections || []),
+                              "Хямдрал",
+                            ]),
+                          )
+                          : product.sections,
+                  } as Product)
+              }
+              index={index}
             />
           ))}
         </motion.div>
@@ -84,11 +109,38 @@ function PremiumProductGrid({ products, featuredProducts }: PremiumProductGridPr
           viewport={{ once: true, margin: "-50px" }}
           className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-8 p-2 sm:p-4"
         >
-          {regular.map((product) => (
-            <PremiumProductCard
-              key={product.id}
-              product={product}
-              isFeatured={false}
+          {regular.map((product, index) => (
+            <UniversalProductCard
+              key={`reg-${product.id || 'empty'}-${index}`}
+              isAdmin={isAdmin}
+              statusBadgeMode={statusBadgeMode}
+              product={
+                statusBadgeMode === "default"
+                  ? product
+                  : ({
+                    ...product,
+                    stockStatus:
+                      statusBadgeMode === "ready"
+                        ? "in-stock"
+                        : statusBadgeMode === "preorder"
+                          ? "pre-order"
+                          : product.stockStatus,
+                    sections:
+                      statusBadgeMode === "new"
+                        ? Array.from(
+                          new Set([...(product.sections || []), "Шинэ"]),
+                        )
+                        : statusBadgeMode === "sale"
+                          ? Array.from(
+                            new Set([
+                              ...(product.sections || []),
+                              "Хямдрал",
+                            ]),
+                          )
+                          : product.sections,
+                  } as Product)
+              }
+              index={index + featured.length}
             />
           ))}
         </motion.div>

@@ -1,7 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import useSWR from 'swr';
+import { toast } from 'react-hot-toast';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronLeft, Clock, Package, Truck, CheckCircle2, XCircle, MapPin, Phone, Loader2 } from 'lucide-react';
@@ -13,6 +15,8 @@ const fetcher = (url: string) => fetch(url).then(r => r.json());
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; icon: any; step: number }> = {
     pending: { label: 'Хүлээгдэж буй', color: 'text-orange-600', bg: 'bg-orange-50', icon: Clock, step: 1 },
     confirmed: { label: 'Баталгаажсан', color: 'text-blue-600', bg: 'bg-blue-50', icon: Package, step: 2 },
+    processing: { label: 'Боловсруулж байна', color: 'text-blue-600', bg: 'bg-blue-50', icon: Package, step: 2 },
+    shipped: { label: 'Хүргэлтэнд', color: 'text-blue-600', bg: 'bg-blue-50', icon: Truck, step: 2 },
     delivered: { label: 'Хүргэгдсэн', color: 'text-green-600', bg: 'bg-green-50', icon: CheckCircle2, step: 3 },
     cancelled: { label: 'Цуцлагдсан', color: 'text-red-600', bg: 'bg-red-50', icon: XCircle, step: 0 },
 };
@@ -26,8 +30,32 @@ const STEPS = [
 export default function OrderDetailPage() {
     const { id } = useParams<{ id: string }>();
     const router = useRouter();
-    const { data, isLoading } = useSWR(`/api/orders/${id}`, fetcher);
+    const { data, isLoading, mutate } = useSWR(`/api/orders/${id}`, fetcher);
     const order = data?.order;
+    const [isCancelling, setIsCancelling] = useState(false);
+
+    const handleCancel = async () => {
+        if (!confirm('Та энэ захиалгыг цуцлахдаа итгэлтэй байна уу?')) return;
+        setIsCancelling(true);
+        try {
+            const res = await fetch('/api/orders', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ orderId: id, status: 'cancelled' })
+            });
+            if (res.ok) {
+                toast.success('Захиалга амжилттай цуцлагдлаа');
+                mutate();
+            } else {
+                const data = await res.json();
+                toast.error(data.error || 'Цуцлахад алдаа гарлаа');
+            }
+        } catch (e) {
+            toast.error('Алдаа гарлаа');
+        } finally {
+            setIsCancelling(false);
+        }
+    };
 
     if (isLoading) return (
         <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
@@ -133,6 +161,19 @@ export default function OrderDetailPage() {
                                 </div>
                             )}
                         </div>
+                    </div>
+                )}
+
+                {/* Cancel Button */}
+                {order.status === 'pending' && (
+                    <div className="pt-4 pb-8">
+                        <button
+                            onClick={handleCancel}
+                            disabled={isCancelling}
+                            className="w-full py-4 rounded-2xl bg-white text-red-500 font-bold border-2 border-red-50 hover:bg-red-50 transition-colors active:scale-[0.98]"
+                        >
+                            {isCancelling ? 'Уншиж байна...' : 'Захиалга цуцлах'}
+                        </button>
                     </div>
                 )}
             </div>
